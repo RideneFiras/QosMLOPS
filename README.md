@@ -1,174 +1,79 @@
-# Throughput Prediction in 5G Networks
+# 5G Throughput Prediction
 
-![Demo Screenshot](assets/gif.gif)
+Predicts how fast a 5G connection will be from signal measurements, and explains why. Our integrated project at [Esprit School of Engineering](https://esprit.tn/).
 
-[![FastAPI](https://img.shields.io/badge/backend-FastAPI-green?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Dockerized](https://img.shields.io/badge/deployment-Docker-blue?logo=docker)](https://www.docker.com/)
-[![MLflow](https://img.shields.io/badge/MLflow-integrated-purple?logo=mlflow)](https://mlflow.org/)
-[![PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-blue?logo=postgresql)](https://www.postgresql.org/)
-[![Made with Python](https://img.shields.io/badge/Made%20with-Python-yellow?logo=python)](https://www.python.org/)
+![Uploading a CSV file and getting a prediction](assets/gif.gif)
 
----
-This repository includes all core functionalities along with a beta dashboard for testing and development purposes.
-For a more lightweight and production-ready frontend, check out the enhanced version here:
+This repository holds the pipeline, the API and a simple test page. The public front end is in [SpeedSense_Front](https://github.com/RideneFiras/SpeedSense_Front), and the team's experiments are in [Model_Comparaison_PI](https://github.com/RideneFiras/Model_Comparaison_PI).
 
-[SpeedSense Front](https://github.com/RideneFiras/SpeedSense_Front)
----
-## 📡 Project Overview
+## What it does
 
+- Takes a CSV file of network measurements and predicts the throughput in Mbit/s.
+- Shows which inputs pushed the prediction up or down, using SHAP.
+- Turns that into a short written explanation with GPT-4o: a rating, the main causes and some suggestions. It can be saved as a PDF.
+- Keeps predictions and explanations in PostgreSQL, so the same explanation isn't generated twice.
 
+![The written explanation next to the prediction page](assets/demo1.png)
 
-This project predicts network throughput — a key indicator of Quality of Service (QoS) in 5G networks — using machine learning. It features a full MLOps pipeline with **MLflow tracking**, **Elasticsearch-based evaluation dashboards**, **SHAP explainability**, and **GPT-powered QoS insights**. The system runs on a fully Dockerized stack using **FastAPI** and a simple web frontend for real-time use.
+## The model
 
----
+Each of the six team members tried a different type of model on the same data. XGBoost gave the best result.
 
-This work was developed as part of the **Integrated Project** at [Esprit School of Engineering](https://esprit.tn/), under the guidance of professors **Rahma Bouraoui**, **Safa Cherif**, and **Zaineb Labidi**.
+| Model | RMSE (Mbit/s) | R² |
+| --- | --- | --- |
+| XGBoost | 9.49 | 0.949 |
+| Random forest | 10.05 | 0.942 |
+| Kaggle baseline | 10.80 | 0.923 |
+| Neural network | 13.58 | 0.905 |
 
+The [full table](https://github.com/RideneFiras/Model_Comparaison_PI) has all eight.
 
----
+Parameters and scores are logged in MLflow. Scores also go to Elasticsearch, so we could follow them in Kibana. The screenshot is from an earlier version of the model.
 
-## ✨ Features
+![Kibana dashboard with the evaluation scores](assets/elastic_eva.png)
 
-### Frontend
-- Upload CSV to get QoS predictions
-- GPT-powered explanations with SHAP insights
-- Caching avoids repeated GPT API calls
-- Export results as PDF
+## Run it
 
-### Backend
-- FastAPI for predictions, explainability, and GPT summaries
-- Uses SHAP values to explain model decisions
-- GPT-4o via GitHub API creates human-readable reports
-- PostgreSQL stores predictions & insights
-
-### MLOps Pipeline
-- Data preprocessing, model training, evaluation
-- **MLflow** logs parameters, metrics, and artifacts
-- **Elasticsearch** logs evaluation metrics for monitoring dashboards
-- Simple CLI via `Makefile` commands
-
-🖼️ Kibana Evaluation Dashboard:
-
-![Evaluation Dashboard](assets/elastic_eva.png)
-
----
-
-## 🗂️ Project Structure
-
-```
-├── static/                 # Frontend HTML + JS
-├── services/               # SHAP explainability + GPT interpretation logic
-├── Dataset/                # Training and test data (CSV)
-├── Models/                 # Saved models and processed data
-├── assets/                 # Visuals (e.g. Elastic dashboard screenshots)
-├── testinput/              # Example input for testing predictions
-├── app.py                  # FastAPI server
-├── main.py                 # MLOps training & evaluation pipeline
-├── model_pipeline.py       # Sklearn training, preprocessing, evaluation
-├── csvv.py                 # CSV parsing logic
-├── docker-compose.yml      # Orchestrates app + DB + Elasticsearch + MLflow
-├── Dockerfile              # Container for FastAPI + logic
-├── Makefile                # CLI commands for training, evaluation, etc.
-├── requirements.txt        # Python dependencies
-├── .env.example            # Example environment variable file
-├── .flake8 / .pre-commit/  # Code quality configuration
-├── README.md               # Project overview and instructions
-```
-
----
-
-## ⚙️ Setup
+With Docker, which starts the app, the database, MLflow and Elasticsearch:
 
 ```bash
-# Clone repo
 git clone https://github.com/RideneFiras/QosMLOPS.git
 cd QosMLOPS
-
-# Create and activate a virtual environment (recommended)
-python -m venv qos
-source qos/bin/activate
-
-# Install Python dependencies
-pip install -r requirements.txt
-
-# Train model and prepare everything
-make all
-
-# Start FastAPI and web UI
-make fastapi
-
-# Or launch entire stack with Docker
 docker-compose up --build
 ```
 
----
-
-## 🧠 GPT Insight System
-
-After the model predicts throughput:
-- SHAP explains feature impact per prediction
-- GPT-4o turns SHAP values into a readable QoS summary
-- Insights include:
-  - Overall QoS rating (e.g. Very Low → Very Good)
-  - Top influencing features
-  - Suggestions to improve performance
-- Markdown is rendered cleanly in-browser
-- Export as PDF with a single click
-
----
-
-## 🧪 Usage Guide
-
-- Visit [http://127.0.0.1:8000](http://127.0.0.1:8000)
-- Upload your test CSV
-- Click “Explain” next to any result
-- Read GPT-powered QoS explanation
-- Save report as PDF if needed
-
----
-
-## 🔑 Environment Variables
-
-Store these in a `.env` file (not tracked by git):
-
-- `DATABASE_URL` — PostgreSQL connection string  
-- `GITHUB_TOKEN` — GitHub token for GPT API access  
-- `IS_DOCKER` — Set to `true` inside containers (used for routing)
-
----
-
-## 🔧 Makefile Commands
-
-## 🔧 Makefile Commands
+Or locally:
 
 ```bash
-make all          # Run full pipeline: prepare → train → evaluate → predict
-make train        # Train the ML model and log to MLflow
-make evaluate     # Evaluate performance and send metrics to MLflow & Elastic
-make fastapi      # Start FastAPI locally (with database in background)
-make services-up  # Start Elasticsearch, Kibana, PostgreSQL, and MLflow (Docker)
-make docker-run   # Run the entire app in Docker (FastAPI + dependencies)
-make docker-down  # Stop all running Docker containers
-make notebook     # Launch Jupyter Notebook
-make check        # Run both code formatting (Black) and linting (Flake8)
-make clean        # Remove cache, .pkl files, and logs
+python -m venv qos
+source qos/bin/activate
+pip install -r requirements.txt
+make all        # prepare the data, train, evaluate
+make fastapi    # http://127.0.0.1:8000
 ```
 
+There are example files to upload in `testinput/`.
 
----
+Settings go in a `.env` file:
 
-## ⚙️ Tech Stack
+| Variable | Used for |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection |
+| `GITHUB_TOKEN` | GPT-4o through GitHub Models |
+| `IS_DOCKER` | `true` when running in a container |
 
-- **Python** & **Scikit-learn**
-- **FastAPI** + **SHAP** + **GPT-4o**
-- **MLflow** for model tracking
-- **Elasticsearch + Kibana** for evaluation dashboards
-- **PostgreSQL** for storing prediction results
-- **Tailwind CSS** for styling
-- **Docker** for deployment
+## Where things are
 
----
+```
+app.py               API
+main.py              command line for the pipeline
+model_pipeline.py    data preparation, training, evaluation
+services/            SHAP and the written explanations
+static/              test page
+Dataset/  Models/    data and trained model
+testinput/           example CSV files
+```
 
-## ✅ Notes
+## Thanks
 
-This is an end-to-end, real-world MLOps project combining AI explainability, model monitoring, and GPT summarization. Designed with clarity, reliability, and user insights in mind — ready for production.
+To our supervisors at Esprit: Rahma Bouraoui, Safa Cherif and Zaineb Labidi.
